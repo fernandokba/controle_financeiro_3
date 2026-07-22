@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12161B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Controle$">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Controle Financeiro</title>
+<style>
+  :root{
+    --bg:#12161B;
+    --bg-elev:#1B2129;
+    --bg-elev-2:#222A33;
+    --line-off:#333D48;
+    --text:#EDEFF2;
+    --text-dim:#8B95A1;
+    --gasto:#E5484D;
+    --gasto-dim:#3A2226;
+    --ganho:#14B8A6;
+    --ganho-dim:#1C3B37;
+    --dinheiro:#F2C94C;
+    --refeicao:#F2762E;
+    --alimentacao:#9B8CF2;
+    --credito:#5B8CF2;
+    --radius:16px;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--text); font-family:var(--sans);}
+  body{
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    min-height:100vh;
+  }
+  .wrap{ max-width:480px; margin:0 auto; }
+
+  header{ text-align:center; margin-bottom:20px; }
+  header h1{ font-size:20px; margin:0 0 2px; letter-spacing:0.02em; font-weight:700; }
+  header .sub{ color:var(--text-dim); font-size:13px; }
+
+  section.card{
+    background:var(--bg-elev); border:1px solid var(--line-off); border-radius:var(--radius);
+    padding:16px; margin-bottom:16px;
+  }
+  section.card h2{
+    font-size:13px; margin:0 0 12px; color:var(--text-dim); font-weight:700;
+    letter-spacing:.03em; text-transform:uppercase; display:flex; align-items:center; gap:6px;
+  }
+
+  /* Totais */
+  .totais-grid{ display:flex; flex-direction:column; gap:10px; }
+  .total-item{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--bg-elev-2); border:1px solid var(--line-off); border-radius:12px;
+    padding:14px 14px;
+  }
+  .total-item .rotulo{ display:flex; align-items:center; gap:10px; font-size:14.5px; }
+  .total-item .rotulo .icone{
+    width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+    font-size:17px; flex:none;
+  }
+  .total-item .valor{ font-family:var(--mono); font-size:17px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .total-item.negativo .valor{ color:var(--gasto); }
+
+  .icone.dinheiro{ background:#3A320F; }
+  .icone.refeicao{ background:#3A2711; }
+  .icone.alimentacao{ background:#241F3A; }
+
+  /* Toggle gasto/ganho */
+  .toggle{
+    position:relative; display:flex; background:var(--bg-elev-2);
+    border-radius:999px; padding:4px; margin-bottom:16px; border:1px solid var(--line-off);
+  }
+  .toggle .thumb{
+    position:absolute; top:4px; bottom:4px; width:calc(50% - 4px);
+    border-radius:999px; transition:transform .25s ease, background .25s ease;
+    background:var(--gasto);
+  }
+  .toggle.ganho .thumb{ transform:translateX(100%); background:var(--ganho); }
+  .toggle button{
+    position:relative; z-index:1; flex:1; border:0; background:transparent;
+    padding:12px 0; font-size:15px; font-weight:700; color:var(--text-dim);
+    border-radius:999px; transition:color .2s ease;
+  }
+  .toggle button.active{ color:#0B0D10; }
+
+  .campo{ margin-bottom:12px; }
+  .campo label{
+    display:block; font-size:12px; color:var(--text-dim); margin-bottom:6px;
+    font-weight:600; letter-spacing:.01em;
+  }
+  .campo input, .campo select{
+    width:100%; padding:12px 12px; font-size:16px; font-family:var(--sans);
+    border:1px solid var(--line-off); border-radius:10px;
+    background:var(--bg-elev-2); color:var(--text);
+  }
+  .campo input:focus, .campo select:focus{ outline:2px solid var(--ganho); outline-offset:1px; }
+
+  .btn-registrar{
+    width:100%; padding:14px; margin-top:4px; border:0; border-radius:12px;
+    font-weight:700; font-size:14px; letter-spacing:.02em;
+    background:var(--ganho); color:#0B0D10;
+  }
+  .btn-registrar.modo-gasto{ background:var(--gasto); color:#fff; }
+
+  /* Lançamentos */
+  .lancamento{
+    display:flex; align-items:center; gap:10px; padding:11px 4px;
+    border-bottom:1px solid var(--line-off);
+  }
+  .lancamento:last-child{ border-bottom:none; }
+  .lancamento .emoji-conta{
+    width:38px; height:38px; border-radius:10px; background:var(--bg-elev-2);
+    display:flex; align-items:center; justify-content:center; font-size:17px; flex:none;
+  }
+  .lancamento .info{ flex:1; min-width:0; }
+  .lancamento .desc{ font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lancamento .meta{ font-family:var(--mono); font-size:11.5px; color:var(--text-dim); margin-top:2px; }
+  .lancamento .valor{
+    font-family:var(--mono); font-size:14.5px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums;
+  }
+  .lancamento .valor.ganho{ color:var(--ganho); }
+  .lancamento .valor.gasto{ color:var(--gasto); }
+  .lancamento .del{
+    background:none; border:0; color:var(--text-dim); font-size:18px; padding:2px 4px; flex:none;
+  }
+  .vazio{ text-align:center; color:var(--text-dim); font-size:13px; padding:16px 8px; }
+
+  /* Exportar */
+  .exportrow{ display:flex; gap:8px; }
+  .exportrow textarea{
+    flex:1; resize:none; background:var(--bg-elev-2); border:1px solid var(--line-off);
+    color:var(--text); font-family:var(--mono); font-size:12.5px; border-radius:10px;
+    padding:10px; height:110px;
+  }
+  .copybtn{
+    flex:none; border:0; border-radius:10px; padding:0 16px; font-weight:700; font-size:13px;
+    background:var(--ganho); color:#0B0D10;
+  }
+  .copybtn.alt{ background:var(--bg-elev-2); color:var(--text); border:1px solid var(--line-off); }
+  .hint{ font-size:12px; color:var(--text-dim); margin-top:8px; }
+  .acoes-export{ display:flex; gap:8px; margin-top:10px; }
+  .acoes-export button{ flex:1; }
+
+  /* Ajustar saldos */
+  .contas-ajuste{ display:flex; flex-direction:column; gap:10px; }
+  .conta-ajuste-item{
+    display:flex; align-items:center; gap:10px;
+    background:var(--bg-elev-2); border:1px solid var(--line-off); border-radius:12px; padding:10px 12px;
+  }
+  .conta-ajuste-item .emoji-conta{
+    width:34px; height:34px; border-radius:9px; background:var(--bg-elev); font-size:15px;
+    display:flex; align-items:center; justify-content:center; flex:none;
+  }
+  .conta-ajuste-item .nome{ font-size:13.5px; flex:none; width:78px; }
+  .conta-ajuste-item .atual{
+    font-family:var(--mono); font-size:12.5px; color:var(--text-dim); flex:1; text-align:right; padding-right:4px;
+  }
+  .conta-ajuste-item input{
+    width:88px; padding:8px 8px; font-family:var(--mono); font-size:13px;
+    border:1px solid var(--line-off); border-radius:8px; background:var(--bg-elev); color:var(--text); flex:none;
+  }
+  .conta-ajuste-item button{
+    flex:none; border:0; border-radius:8px; padding:8px 10px; font-size:12px; font-weight:700;
+    background:var(--ganho); color:#0B0D10;
+  }
+
+  .acoes-rodape{ display:flex; gap:8px; }
+  .acoes-rodape button{
+    flex:1; padding:12px 8px; border-radius:10px; font-size:12.5px; font-weight:700;
+    background:var(--bg-elev-2); color:var(--text-dim); border:1px solid var(--line-off);
+  }
+  .acoes-rodape button.perigo{ color:var(--gasto); border-color:#4A2426; }
+
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px);
+    background:var(--bg-elev-2); border:1px solid var(--line-off); color:var(--text);
+    padding:10px 16px; border-radius:999px; font-size:13px; opacity:0; pointer-events:none;
+    transition:opacity .2s ease, transform .2s ease; z-index:50;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>💰 Controle Financeiro</h1>
+    <div class="sub">Gastos, ganhos e saldos por conta</div>
+  </header>
+
+  <section class="card">
+    <h2>📊 Totais</h2>
+    <div class="totais-grid">
+      <div class="total-item" id="totalDinheiroItem">
+        <div class="rotulo"><span class="icone dinheiro">💵</span> Total Dinheiro</div>
+        <div class="valor" id="totalDinheiro">R$ 0,00</div>
+      </div>
+      <div class="total-item" id="totalRefeicaoItem">
+        <div class="rotulo"><span class="icone refeicao">🍽️</span> Total Refeição</div>
+        <div class="valor" id="totalRefeicao">R$ 0,00</div>
+      </div>
+      <div class="total-item" id="totalAlimentacaoItem">
+        <div class="rotulo"><span class="icone alimentacao">🛒</span> Total Alimentação</div>
+        <div class="valor" id="totalAlimentacao">R$ 0,00</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>✏️ Novo registro</h2>
+    <div class="toggle" id="toggle">
+      <div class="thumb"></div>
+      <button id="btnGasto" class="active">💸 Gasto</button>
+      <button id="btnGanho">📈 Ganho</button>
+    </div>
+
+    <form id="formLancamento">
+      <div class="campo">
+        <label for="valor">Valor (R$)</label>
+        <input type="number" id="valor" inputmode="decimal" step="0.01" min="0" placeholder="0,00" required>
+      </div>
+      <div class="campo">
+        <label for="data">Data</label>
+        <input type="date" id="data" required>
+      </div>
+      <div class="campo">
+        <label for="descricao">Descrição</label>
+        <input type="text" id="descricao" placeholder="Ex: Mercado, Uber, Salário..." required>
+      </div>
+      <div class="campo">
+        <label for="conta">Conta</label>
+        <select id="conta" required>
+          <option value="Débito">🏦 Débito</option>
+          <option value="Nubank">💜 Nubank</option>
+          <option value="Crédito">💳 Crédito</option>
+          <option value="Refeição">🍽️ Refeição</option>
+          <option value="Alimentação">🛒 Alimentação</option>
+        </select>
+      </div>
+      <button type="submit" class="btn-registrar modo-gasto" id="btnRegistrar">Registrar gasto</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>🧾 Lançamentos</h2>
+    <div id="listaLancamentos"></div>
+  </section>
+
+  <section class="card">
+    <h2>📋 Exportar para o Excel</h2>
+    <div class="exportrow">
+      <textarea id="textoExport" readonly></textarea>
+    </div>
+    <div class="acoes-export">
+      <button class="copybtn" id="btnCopiar">Copiar texto</button>
+      <button class="copybtn alt" id="btnExportarCSV">Baixar CSV</button>
+    </div>
+    <div class="hint">"Copiar texto" copia todas as linhas (Valor, Data, Descrição, Conta) separadas por tabulação — cole direto nas células do Excel. "Baixar CSV" gera um arquivo separado por ponto-e-vírgula.</div>
+  </section>
+
+  <section class="card">
+    <h2>⚙️ Ajustar saldo das contas</h2>
+    <div class="contas-ajuste" id="contasAjuste"></div>
+    <div class="acoes-rodape" style="margin-top:14px;">
+      <button class="perigo" id="btnLimpar">Limpar tudo</button>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const CONTAS = [
+    { nome:"Débito", emoji:"🏦" },
+    { nome:"Nubank", emoji:"💜" },
+    { nome:"Crédito", emoji:"💳" },
+    { nome:"Refeição", emoji:"🍽️" },
+    { nome:"Alimentação", emoji:"🛒" },
+  ];
+  const STORAGE_KEY = "controle_financeiro_v2";
+
+  let state = carregar();
+
+  function carregar(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        CONTAS.forEach(c => { if(!(c.nome in parsed.saldos)) parsed.saldos[c.nome] = 0; });
+        return parsed;
+      }
+    }catch(e){}
+    const saldos = {};
+    CONTAS.forEach(c => saldos[c.nome] = 0);
+    return { saldos, lancamentos: [] };
+  }
+
+  function salvar(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  function formatarMoeda(v){
+    const sinal = v < 0 ? "-" : "";
+    return sinal + "R$ " + Math.abs(v).toFixed(2).replace(".", ",");
+  }
+
+  function formatarDataExibicao(iso){
+    const [y,m,d] = iso.split("-");
+    return `${d}/${m}/${y}`;
+  }
+
+  function emojiConta(nome){
+    const c = CONTAS.find(x => x.nome === nome);
+    return c ? c.emoji : "💰";
+  }
+
+  function mostrarToast(msg){
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(()=> t.classList.remove("show"), 1700);
+  }
+
+  function renderTotais(){
+    const dinheiro = (state.saldos["Débito"]||0) + (state.saldos["Nubank"]||0);
+    const refeicao = state.saldos["Refeição"]||0;
+    const alimentacao = state.saldos["Alimentação"]||0;
+
+    document.getElementById("totalDinheiro").textContent = formatarMoeda(dinheiro);
+    document.getElementById("totalRefeicao").textContent = formatarMoeda(refeicao);
+    document.getElementById("totalAlimentacao").textContent = formatarMoeda(alimentacao);
+
+    document.getElementById("totalDinheiroItem").classList.toggle("negativo", dinheiro < 0);
+    document.getElementById("totalRefeicaoItem").classList.toggle("negativo", refeicao < 0);
+    document.getElementById("totalAlimentacaoItem").classList.toggle("negativo", alimentacao < 0);
+  }
+
+  function renderContasAjuste(){
+    const wrap = document.getElementById("contasAjuste");
+    wrap.innerHTML = "";
+    CONTAS.forEach(c => {
+      const valor = state.saldos[c.nome] || 0;
+      const item = document.createElement("div");
+      item.className = "conta-ajuste-item";
+      item.innerHTML = `
+        <span class="emoji-conta">${c.emoji}</span>
+        <span class="nome">${c.nome}</span>
+        <span class="atual">${formatarMoeda(valor)}</span>
+        <input type="number" step="0.01" placeholder="novo" data-conta="${c.nome}">
+        <button type="button" data-conta-btn="${c.nome}">Fixar</button>
+      `;
+      wrap.appendChild(item);
+    });
+
+    wrap.querySelectorAll("button[data-conta-btn]").forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        const nome = btn.getAttribute("data-conta-btn");
+        const input = wrap.querySelector(`input[data-conta="${nome}"]`);
+        const novo = parseFloat(input.value);
+        if(isNaN(novo)) return;
+        state.saldos[nome] = novo;
+        salvar();
+        renderTotais();
+        renderContasAjuste();
+        mostrarToast(`Saldo de ${nome} ajustado`);
+      });
+    });
+  }
+
+  function renderLancamentos(){
+    const lista = document.getElementById("listaLancamentos");
+    lista.innerHTML = "";
+
+    if(state.lancamentos.length === 0){
+      lista.innerHTML = `<div class="vazio">Nenhum lançamento ainda.</div>`;
+      return;
+    }
+
+    const ordenados = [...state.lancamentos].sort((a,b)=> b.data.localeCompare(a.data) || b.id - a.id);
+
+    ordenados.forEach(l => {
+      const el = document.createElement("div");
+      el.className = "lancamento";
+      const classeValor = l.tipo === "ganho" ? "ganho" : "gasto";
+      const prefixo = l.tipo === "ganho" ? "+" : "-";
+      el.innerHTML = `
+        <span class="emoji-conta">${emojiConta(l.conta)}</span>
+        <div class="info">
+          <div class="desc">${l.descricao}</div>
+          <div class="meta">${l.conta} · ${formatarDataExibicao(l.data)}</div>
+        </div>
+        <div class="valor ${classeValor}">${prefixo} ${formatarMoeda(l.valor)}</div>
+        <button class="del" data-id="${l.id}" title="Excluir">✕</button>
+      `;
+      lista.appendChild(el);
+    });
+
+    lista.querySelectorAll("button[data-id]").forEach(btn=>{
+      btn.addEventListener("click", ()=> excluirLancamento(Number(btn.getAttribute("data-id"))));
+    });
+  }
+
+  function excluirLancamento(id){
+    const idx = state.lancamentos.findIndex(l => l.id === id);
+    if(idx === -1) return;
+    const l = state.lancamentos[idx];
+    if(l.tipo === "ganho"){
+      state.saldos[l.conta] = (state.saldos[l.conta]||0) - l.valor;
+    } else {
+      state.saldos[l.conta] = (state.saldos[l.conta]||0) + l.valor;
+    }
+    state.lancamentos.splice(idx,1);
+    salvar();
+    renderTudo();
+    mostrarToast("Lançamento excluído");
+  }
+
+  function atualizarExport(){
+    const ordenados = [...state.lancamentos].sort((a,b)=> a.data.localeCompare(b.data) || a.id - b.id);
+    const linhas = ordenados.map(l=>{
+      const valorAssinado = (l.tipo === "ganho" ? l.valor : -l.valor).toFixed(2).replace(".", ",");
+      return [valorAssinado, formatarDataExibicao(l.data), l.descricao, l.conta].join("\t");
+    });
+    document.getElementById("textoExport").value = linhas.join("\n");
+  }
+
+  function renderTudo(){
+    renderTotais();
+    renderContasAjuste();
+    renderLancamentos();
+    atualizarExport();
+  }
+
+  // Toggle gasto/ganho
+  let tipoAtual = "gasto";
+  const toggle = document.getElementById("toggle");
+  const btnGasto = document.getElementById("btnGasto");
+  const btnGanho = document.getElementById("btnGanho");
+  const btnRegistrar = document.getElementById("btnRegistrar");
+
+  function setTipo(t){
+    tipoAtual = t;
+    toggle.classList.toggle("ganho", t === "ganho");
+    btnGasto.classList.toggle("active", t === "gasto");
+    btnGanho.classList.toggle("active", t === "ganho");
+    btnRegistrar.classList.toggle("modo-gasto", t === "gasto");
+    btnRegistrar.textContent = t === "ganho" ? "Registrar ganho" : "Registrar gasto";
+  }
+  btnGasto.addEventListener("click", ()=> setTipo("gasto"));
+  btnGanho.addEventListener("click", ()=> setTipo("ganho"));
+
+  // Data padrao = hoje
+  document.getElementById("data").value = new Date().toISOString().slice(0,10);
+
+  document.getElementById("formLancamento").addEventListener("submit", function(e){
+    e.preventDefault();
+    const valor = parseFloat(document.getElementById("valor").value);
+    const data = document.getElementById("data").value;
+    const descricao = document.getElementById("descricao").value.trim();
+    const conta = document.getElementById("conta").value;
+
+    if(isNaN(valor) || valor <= 0 || !data || !descricao) return;
+
+    const lancamento = { id: Date.now(), valor: Math.abs(valor), data, descricao, conta, tipo: tipoAtual };
+    state.lancamentos.push(lancamento);
+
+    if(tipoAtual === "ganho"){
+      state.saldos[conta] = (state.saldos[conta]||0) + lancamento.valor;
+    } else {
+      state.saldos[conta] = (state.saldos[conta]||0) - lancamento.valor;
+    }
+
+    salvar();
+    renderTudo();
+
+    document.getElementById("valor").value = "";
+    document.getElementById("descricao").value = "";
+    document.getElementById("descricao").focus();
+
+    mostrarToast(tipoAtual === "ganho" ? "Ganho registrado" : "Gasto registrado");
+  });
+
+  document.getElementById("btnCopiar").addEventListener("click", async ()=>{
+    const texto = document.getElementById("textoExport").value;
+    if(!texto){ mostrarToast("Nada para copiar"); return; }
+    try{
+      await navigator.clipboard.writeText(texto);
+      mostrarToast("Copiado!");
+    }catch(e){
+      const el = document.getElementById("textoExport");
+      el.select();
+      document.execCommand("copy");
+      mostrarToast("Copiado!");
+    }
+  });
+
+  document.getElementById("btnExportarCSV").addEventListener("click", function(){
+    if(state.lancamentos.length === 0){ mostrarToast("Nada para exportar"); return; }
+    const ordenados = [...state.lancamentos].sort((a,b)=> a.data.localeCompare(b.data) || a.id - b.id);
+    let csv = "Valor;Data;Descrição;Conta\n";
+    ordenados.forEach(l=>{
+      const valorAssinado = (l.tipo === "ganho" ? l.valor : -l.valor).toFixed(2).replace(".", ",");
+      const descEscapada = l.descricao.replace(/;/g, ",");
+      csv += `${valorAssinado};${formatarDataExibicao(l.data)};${descEscapada};${l.conta}\n`;
+    });
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `controle-financeiro-${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    mostrarToast("CSV baixado");
+  });
+
+  document.getElementById("btnLimpar").addEventListener("click", function(){
+    if(!confirm("Isso vai apagar todos os lançamentos e zerar os saldos. Confirmar?")) return;
+    const saldos = {};
+    CONTAS.forEach(c => saldos[c.nome] = 0);
+    state = { saldos, lancamentos: [] };
+    salvar();
+    renderTudo();
+    mostrarToast("Tudo limpo");
+  });
+
+  renderTudo();
+
+  // Registro do Service Worker (permite uso 100% offline após a instalação)
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", ()=>{
+      navigator.serviceWorker.register("service-worker.js").catch(()=>{});
+    });
+  }
+})();
+</script>
+</body>
+</html>
